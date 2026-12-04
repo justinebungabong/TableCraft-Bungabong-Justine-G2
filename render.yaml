@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: tablecraft-bungabong-justine-g2
+    name: tablecraft
     runtime: python
     region: singapore
     plan: free
