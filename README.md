@@ -10,7 +10,7 @@ ordering feature is added.
 
 ## Production deployment
 
-- **Deployment Link:** https://tablecraft.onrender.com
+- **Deployment Link:** https://tablecraft-bungabong-justine-g2.onrender.com
 - **GitHub Repository Link:** https://github.com/justinebungabong/TableCraft-Bungabong-Justine-G2
 - **Deployed Branch:** `main` (following `work-branch` → `develop` → `main` via merge commits)
 - **Hosting Stack:** Render Web Service (Python 3.13 + Gunicorn + WhiteNoise) + hosted Supabase PostgreSQL
@@ -37,7 +37,7 @@ ordering feature is added.
    - Kept `DB_CONN_MAX_AGE=0` and `ssl_require=True` on `dj_database_url.config(...)` so Gunicorn workers and management commands never pin or exhaust Supabase's session pooler.
    - Kept `ORDERING_ENABLED=False` by default so unfinished customer order submission fails closed with HTTP `503`.
 2. **Add the Render blueprint (`render.yaml`) and keep secrets out of Git:**
-   - Defined the `tablecraft` Python 3.13 web service on Render (Singapore region, `branch: main`) with non-secret runtime defaults (`DEBUG=false`, `ORDERING_ENABLED=false`, `DB_CONN_MAX_AGE=0`, `WEB_CONCURRENCY=1`, `SECURE_HSTS_SECONDS=0`, `DJANGO_SETTINGS_MODULE=tablecraft.settings`) and `sync: false` placeholders for secrets.
+   - Defined the `tablecraft-bungabong-justine-g2` Python 3.13 web service on Render (Singapore region, `branch: main`) with non-secret runtime defaults (`DEBUG=false`, `ORDERING_ENABLED=false`, `DB_CONN_MAX_AGE=0`, `WEB_CONCURRENCY=1`, `SECURE_HSTS_SECONDS=0`, `DJANGO_SETTINGS_MODULE=tablecraft.settings`) and `sync: false` placeholders for secrets.
    - Verified `.env` is ignored by `.gitignore` and documented sanitized placeholders in `.env.example`.
 3. **Run pre-release checks and isolated regression tests locally:**
    - Executed `python manage.py check`, `python manage.py makemigrations --check --dry-run`, and `python manage.py test` (239 tests passing against in-memory SQLite without touching Supabase).
@@ -49,15 +49,15 @@ ordering feature is added.
    - Set secret environment variables in the Render dashboard only:
      - `SECRET_KEY` — long cryptographically random Django secret key.
      - `DATABASE_URL` — hosted Supabase PostgreSQL connection string (never SQLite or localhost).
-     - `ALLOWED_HOSTS` — `tablecraft.onrender.com`
-     - `CSRF_TRUSTED_ORIGINS` — `https://tablecraft.onrender.com`
+     - `ALLOWED_HOSTS` — `tablecraft-bungabong-justine-g2.onrender.com`
+     - `CSRF_TRUSTED_ORIGINS` — `https://tablecraft-bungabong-justine-g2.onrender.com`
 6. **Execute the Render build and start pipeline:**
    - **Build Command:** `pip install -r requirements.txt && python manage.py collectstatic --noinput`
    - **Start Command:** `python manage.py migrate --noinput && gunicorn tablecraft.wsgi:application --bind 0.0.0.0:$PORT --workers 1` (never `python manage.py runserver` in production).
    - Verified all migrations through `pos/0002_order_constraints.py` applied cleanly against Supabase PostgreSQL.
 7. **Verify production seed data and test in an incognito browser:**
    - Confirmed active dining tables (`T1`, `T2`, `T3`), active menu categories and PHP-priced items, all four role test accounts (`owner`, `Metch`, `cashier_test`, `Kent`), and zero order rows in Supabase.
-   - Tested `https://tablecraft.onrender.com` in a private/incognito window to confirm public HTTPS access without Render login, `DEBUG=False`, branded `404`/`403` error pages, WhiteNoise static assets and offline-vendored QR canvas rendering, role-based access per test account, public customer QR menu browsing, and HTTP `503` on order submission.
+   - Tested `https://tablecraft-bungabong-justine-g2.onrender.com` in a private/incognito window to confirm public HTTPS access without Render login, `DEBUG=False`, branded `404`/`403` error pages, WhiteNoise static assets and offline-vendored QR canvas rendering, role-based access per test account, public customer QR menu browsing, and HTTP `503` on order submission.
 
 ## Increment summary
 

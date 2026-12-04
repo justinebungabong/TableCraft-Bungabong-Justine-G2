@@ -155,6 +155,8 @@ ORDERING_ENABLED = os.getenv("ORDERING_ENABLED", "False") == "True"
 # Production deployments should use durable object storage for persistence.
 
 # Keep the real database out of the test suite: `manage.py test` runs against an
-# in-memory SQLite database instead of the configured DATABASE_URL.
+# in-memory SQLite database instead of the configured DATABASE_URL, and uses an
+# ephemeral test-only key when `.env` is absent on a fresh clone.
 if "test" in sys.argv:
+    SECRET_KEY = SECRET_KEY or "django-test-only-ephemeral-key-not-for-production-use-0123456789"
     DATABASES["default"] = {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}
