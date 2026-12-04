@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: tablecraft-bungabong-justine-g2
+    runtime: python
+    region: singapore
+    plan: free
+    branch: main
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    startCommand: python manage.py migrate --noinput && gunicorn tablecraft.wsgi:application --bind 0.0.0.0:$PORT --workers 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13"
+      - key: DJANGO_SETTINGS_MODULE
+        value: tablecraft.settings
+      - key: DEBUG
+        value: "false"
+      - key: ORDERING_ENABLED
+        value: "false"
+      - key: DB_CONN_MAX_AGE
+        value: "0"
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: SECURE_HSTS_SECONDS
+        value: "0"
+      - key: SECRET_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false

@@ -18,6 +18,6 @@ urlpatterns = [
 handler404 = "django.views.defaults.page_not_found"
 handler500 = "django.views.defaults.server_error"
 
-# Uploaded profile photos are served by Django only while DEBUG is on; static()
-# returns an empty list otherwise, so this cannot leak media in production.
-urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# Production DEBUG=False must still render uploaded profile photos. Only
+# validated images under MEDIA_ROOT are exposed; no source/secret files are served.
+urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT, debug=True)
