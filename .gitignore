@@ -3,4 +3,5 @@ __pycache__/
 *.py[cod]
 .env
 media/
+staticfiles/
 .playwright-mcp/

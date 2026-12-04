@@ -4,7 +4,60 @@ TableCraft is a Django restaurant operations app that connects staff onboarding,
 table QR codes, the customer menu, and the station dashboard. This repository
 contains the Project Development 2 (PD2) vertical slice and the Project
 Development 3 (PD3) hardening pass. PD3 adds no new customer-facing feature; it
-makes the delivered features safe, validated, and testable.
+makes the delivered features safe, validated, and testable. PD4 deploys the app
+to Render + hosted Supabase PostgreSQL and ships the Final SRS; no customer
+ordering feature is added.
+
+## Production deployment
+
+- **Deployment Link:** https://tablecraft.onrender.com
+- **GitHub Repository Link:** https://github.com/justinebungabong/TableCraft-Bungabong-Justine-G2
+- **Deployed Branch:** `main` (following `work-branch` → `develop` → `main` via merge commits)
+- **Hosting Stack:** Render Web Service (Python 3.13 + Gunicorn + WhiteNoise) + hosted Supabase PostgreSQL
+- **Production Ordering Gate:** `ORDERING_ENABLED=false` (`POST /pos/api/table/<qr_token>/submit/` safely returns HTTP `503` without writing orders)
+- **Final SRS:** `docs/TableCraft-Bungabong-Justine-G2-SRS.pdf`
+
+### Test accounts per role (test passwords only)
+
+| Role | Username | Test Password | Access Scope & Notes |
+|------|----------|---------------|----------------------|
+| **Owner** | `owner` | `datskrazy` | `role=MANAGER`, `is_superuser=True`. Full admin: staff onboarding/editing/activation, Tables & QR (`/pos/tables/`), Menu (`/pos/menu/`), profile, and password. |
+| **Manager** | `Metch` | `inday123` | `role=MANAGER`, `is_superuser=False`. Menu maintenance (`/pos/menu/`), read-only staff roster on `/dashboard/`, profile, and password. No Tables & QR or staff admin. |
+| **Cashier** | `cashier_test` | `datskrazy` | `role=CASHIER`. Operations station-ready view (`/dashboard/`), profile, and password. Denied (`403`) on `/pos/tables/` and `/pos/menu/`. |
+| **Kitchen** | `Kent` | `gemma123` | `role=KITCHEN`. Operations station-ready view (`/dashboard/`), profile, and password. Denied (`403`) on `/pos/tables/` and `/pos/menu/`. |
+| **Customer** | *(No login)* | *(None)* | Unauthenticated public access by opening an active table QR link (`/pos/table/<qr_token>/`) to browse active categories, PHP prices, and live availability. |
+
+> **Security note:** All passwords above are dedicated test-only credentials created for evaluation. No personal passwords, `SECRET_KEY` values, Render API keys, or Supabase database credentials are stored in Git. The deactivated sample account `Clark` is intentionally inactive to demonstrate roster status and cannot sign in.
+
+### Deployment steps followed
+
+1. **Prepare production settings on a work branch (`deploy/production-settings`):**
+   - Added `gunicorn` and `whitenoise` to `requirements.txt` and wired `WhiteNoiseMiddleware` + `CompressedManifestStaticFilesStorage` in `tablecraft/settings.py` (`STATIC_URL=/static/`, `STATIC_ROOT=staticfiles`).
+   - Configured reverse-proxy HTTPS and origin security (`SECURE_PROXY_SSL_HEADER`, `USE_X_FORWARDED_HOST`, `SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `X_FRAME_OPTIONS="DENY"`, `ALLOWED_HOSTS`, and `CSRF_TRUSTED_ORIGINS`), including automatic support for `RENDER_EXTERNAL_HOSTNAME`.
+   - Kept `DB_CONN_MAX_AGE=0` and `ssl_require=True` on `dj_database_url.config(...)` so Gunicorn workers and management commands never pin or exhaust Supabase's session pooler.
+   - Kept `ORDERING_ENABLED=False` by default so unfinished customer order submission fails closed with HTTP `503`.
+2. **Add the Render blueprint (`render.yaml`) and keep secrets out of Git:**
+   - Defined the `tablecraft` Python 3.13 web service on Render (Singapore region, `branch: main`) with non-secret runtime defaults (`DEBUG=false`, `ORDERING_ENABLED=false`, `DB_CONN_MAX_AGE=0`, `WEB_CONCURRENCY=1`, `SECURE_HSTS_SECONDS=0`, `DJANGO_SETTINGS_MODULE=tablecraft.settings`) and `sync: false` placeholders for secrets.
+   - Verified `.env` is ignored by `.gitignore` and documented sanitized placeholders in `.env.example`.
+3. **Run pre-release checks and isolated regression tests locally:**
+   - Executed `python manage.py check`, `python manage.py makemigrations --check --dry-run`, and `python manage.py test` (239 tests passing against in-memory SQLite without touching Supabase).
+4. **Follow the GitHub branching strategy to `main`:**
+   - Opened a Pull Request from `deploy/<task>` (and `fix/<issue>` when applicable) into `develop` and merged using **Create a merge commit** (no squash or rebase).
+   - Opened a release Pull Request from `develop` into `main` and merged using **Create a merge commit** so Render deploys exclusively from `main`.
+5. **Provision the Render Web Service and configure environment secrets:**
+   - Connected the public GitHub repository `TableCraft-Bungabong-Justine-G2` to Render (`main` branch).
+   - Set secret environment variables in the Render dashboard only:
+     - `SECRET_KEY` — long cryptographically random Django secret key.
+     - `DATABASE_URL` — hosted Supabase PostgreSQL connection string (never SQLite or localhost).
+     - `ALLOWED_HOSTS` — `tablecraft.onrender.com`
+     - `CSRF_TRUSTED_ORIGINS` — `https://tablecraft.onrender.com`
+6. **Execute the Render build and start pipeline:**
+   - **Build Command:** `pip install -r requirements.txt && python manage.py collectstatic --noinput`
+   - **Start Command:** `python manage.py migrate --noinput && gunicorn tablecraft.wsgi:application --bind 0.0.0.0:$PORT --workers 1` (never `python manage.py runserver` in production).
+   - Verified all migrations through `pos/0002_order_constraints.py` applied cleanly against Supabase PostgreSQL.
+7. **Verify production seed data and test in an incognito browser:**
+   - Confirmed active dining tables (`T1`, `T2`, `T3`), active menu categories and PHP-priced items, all four role test accounts (`owner`, `Metch`, `cashier_test`, `Kent`), and zero order rows in Supabase.
+   - Tested `https://tablecraft.onrender.com` in a private/incognito window to confirm public HTTPS access without Render login, `DEBUG=False`, branded `404`/`403` error pages, WhiteNoise static assets and offline-vendored QR canvas rendering, role-based access per test account, public customer QR menu browsing, and HTTP `503` on order submission.
 
 ## Increment summary
 
@@ -54,8 +107,8 @@ PD3 hardens the PD2 core feature and the PD1 standard features:
 - The PD3 report PDF in `docs/TableCraft-Bungabong-Justine-G2-PD3.pdf`.
 
 Customer ordering is intentionally switched off in this build
-(`ORDERING_ENABLED=False`). The menu is browsable, but submitting an order
-returns `503` until the payment/kitchen/status lifecycle is implemented in PD4.
+(`ORDERING_ENABLED=false`). The menu is browsable, but submitting an order
+returns `503`; payment/kitchen/status workflow is not shipped.
 
 ## Setup steps
 
@@ -105,11 +158,15 @@ Then fill in real values. Do not commit `.env`.
 
 ```dotenv
 SECRET_KEY=replace-with-a-long-random-secret
-DEBUG=False
-ALLOWED_HOSTS=127.0.0.1,localhost
+DEBUG=false
+ALLOWED_HOSTS=127.0.0.1,localhost,<deployment-domain>
+CSRF_TRUSTED_ORIGINS=https://<deployment-domain>
 DATABASE_URL=postgres://user:password@host:5432/tablecraft
+STATIC_ROOT=staticfiles
+MEDIA_ROOT=media
+SECURE_HSTS_SECONDS=0
 DB_CONN_MAX_AGE=0
-ORDERING_ENABLED=False
+ORDERING_ENABLED=false
 ```
 
 Notes:
@@ -117,9 +174,9 @@ Notes:
 - `DATABASE_URL` must point to the Supabase PostgreSQL connection string.
 - `DB_CONN_MAX_AGE=0` avoids pinning sessions on Supabase's limited session
   pooler. Raise it only if your pooler has a higher connection cap.
-- `DEBUG=False` is the production-like setting. Add your deployed hostname to
-  `ALLOWED_HOSTS`.
-- `ORDERING_ENABLED` must stay `False` until the PD4 order lifecycle exists.
+- `DEBUG=false` is the production setting. Add your deployed hostname to
+  `ALLOWED_HOSTS`, and `https://` + same hostname to `CSRF_TRUSTED_ORIGINS`.
+- `ORDERING_ENABLED` must stay `false`; customer ordering is not shipped.
 - Rotate the database password if it was ever shared outside the team.
 
 ### 4. Apply migrations
@@ -143,16 +200,16 @@ signing in.
 
 ### 6. Prepare static files
 
-For local development with `DEBUG=False`, Django can serve static files with
-`--insecure` if needed:
+For local development, run Django with `DEBUG=True` and `runserver`. Static
+collection is production behavior:
 
 ```powershell
 python manage.py collectstatic
-python manage.py runserver 127.0.0.1:8000 --insecure
+python manage.py runserver 127.0.0.1:8000
 ```
 
-In deployment, run `collectstatic` during build and serve `staticfiles/` through
-the host or CDN instead of relying on `--insecure`.
+In deployment, `DEBUG=false`, `STATIC_ROOT=staticfiles`, `collectstatic` runs
+during build, and WhiteNoise serves `/static/`. No `--insecure` in production.
 
 Open <http://127.0.0.1:8000/accounts/login/> and sign in. The main pages after
 login are:
@@ -163,8 +220,9 @@ login are:
 - `/accounts/profile/` — staff profile and photo.
 - `/accounts/password-change/` — password change.
 
-Uploaded media is served by Django only when `DEBUG=True`. In production, serve
-`MEDIA_URL` from object storage or the web server.
+Uploaded profile photos are served from `MEDIA_ROOT` at `/media/` when files
+exist. Durable production persistence needs object storage or a persistent
+volume; Render free disk is not a guarantee across redeploys/restarts.
 
 ## Running the tests
 
@@ -222,3 +280,4 @@ Both should report no issues and no missing migrations.
 
 - `docs/TableCraft-Bungabong-Justine-G2-PD2.pdf` — PD2 core feature report.
 - `docs/TableCraft-Bungabong-Justine-G2-PD3.pdf` — PD3 hardening report.
+- `docs/TableCraft-Bungabong-Justine-G2-SRS.pdf` — PD4 Final SRS.

@@ -11,11 +11,28 @@ SECRET_KEY = os.getenv("SECRET_KEY")
 DEBUG = os.getenv("DEBUG", "False") == "True"
 
 # Comma-separated in .env, e.g. ALLOWED_HOSTS=tablecraft.onrender.com,127.0.0.1
+# Do not include scheme or path. On Render, RENDER_EXTERNAL_HOSTNAME is set by the platform.
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.getenv("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
     if host.strip()
 ]
+
+render_hostname = os.getenv("RENDER_EXTERNAL_HOSTNAME")
+if render_hostname and render_hostname not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(render_hostname)
+
+# Comma-separated origins with scheme, e.g. https://tablecraft.onrender.com. No trailing slash.
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
+if render_hostname:
+    render_origin = f"https://{render_hostname}"
+    if render_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(render_origin)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -31,6 +48,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -91,11 +109,33 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "/static/"
+STATIC_ROOT = Path(os.getenv("STATIC_ROOT", BASE_DIR / "staticfiles"))
 STATICFILES_DIRS = [BASE_DIR / "static"]
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", BASE_DIR / "media"))
+
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": (
+            "django.contrib.staticfiles.storage.StaticFilesStorage"
+            if "test" in sys.argv
+            else "whitenoise.storage.CompressedManifestStaticFilesStorage"
+        )
+    },
+}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Render terminates TLS and proxies to the app. Trust only Django's proxy header;
+# ALLOWED_HOSTS still constrains accepted hostnames.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+USE_X_FORWARDED_HOST = True
+SECURE_SSL_REDIRECT = (not DEBUG) and "test" not in sys.argv
+SESSION_COOKIE_SECURE = (not DEBUG) and "test" not in sys.argv
+CSRF_COOKIE_SECURE = (not DEBUG) and "test" not in sys.argv
+SECURE_HSTS_SECONDS = max(0, int(os.getenv("SECURE_HSTS_SECONDS", "0")))
+X_FRAME_OPTIONS = "DENY"
 
 # Custom User & Auth Redirects
 AUTH_USER_MODEL = "accounts.CustomUser"
@@ -107,13 +147,12 @@ LOGOUT_REDIRECT_URL = "accounts:login"
 # Order lifecycle settings
 ORDER_EXPIRY_MINUTES = 15
 
-# ISS-03: the customer ordering lifecycle (payment gate, KDS, status transitions)
-# is a PD4 feature. Keep the workflow switched off until then so a reviewer
-# cannot create an order that nobody can close.
+# ISS-03: customer ordering (payment gate, KDS, status transitions) is not built.
+# Keep the workflow switched off so a reviewer cannot create an order nobody can close.
 ORDERING_ENABLED = os.getenv("ORDERING_ENABLED", "False") == "True"
 
-# Uploaded media is served by Django only in DEBUG (see tablecraft/urls.py).
-# In production, point MEDIA_URL at object storage or the web server.
+# Uploaded profile photos are validated images served from MEDIA_ROOT.
+# Production deployments should use durable object storage for persistence.
 
 # Keep the real database out of the test suite: `manage.py test` runs against an
 # in-memory SQLite database instead of the configured DATABASE_URL.
