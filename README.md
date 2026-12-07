@@ -5,7 +5,7 @@ table QR codes, the customer menu, and the station dashboard. This repository
 contains the Project Development 2 (PD2) vertical slice and the Project
 Development 3 (PD3) hardening pass. PD3 adds no new customer-facing feature; it
 makes the delivered features safe, validated, and testable. PD4 deploys the app
-to Render + hosted Supabase PostgreSQL and ships the Final SRS; no customer
+to Render + hosted Supabase PostgreSQL and ships the Final SDD; no customer
 ordering feature is added.
 
 ## Production deployment
@@ -15,7 +15,7 @@ ordering feature is added.
 - **Deployed Branch:** `main` (following `work-branch` → `develop` → `main` via merge commits)
 - **Hosting Stack:** Render Web Service (Python 3.13 + Gunicorn + WhiteNoise) + hosted Supabase PostgreSQL
 - **Production Ordering Gate:** `ORDERING_ENABLED=false` (`POST /pos/api/table/<qr_token>/submit/` safely returns HTTP `503` without writing orders)
-- **Final SRS:** `docs/TableCraft-Bungabong-Justine-G2-SRS.pdf`
+- **Final SDD:** `docs/TableCraft-Bungabong-Justine-G2-SDD.pdf`
 
 ### Test accounts per role (test passwords only)
 
@@ -280,4 +280,4 @@ Both should report no issues and no missing migrations.
 
 - `docs/TableCraft-Bungabong-Justine-G2-PD2.pdf` — PD2 core feature report.
 - `docs/TableCraft-Bungabong-Justine-G2-PD3.pdf` — PD3 hardening report.
-- `docs/TableCraft-Bungabong-Justine-G2-SRS.pdf` — PD4 Final SRS.
+- `docs/TableCraft-Bungabong-Justine-G2-SDD.pdf` — PD4 Final SDD (Version 2.0, as-built).
